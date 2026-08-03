@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ali — Online Chess</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+  :root{
+    --walnut-dark:#191310;
+    --walnut:#231b15;
+    --panel:#2b2119;
+    --ivory:#f2e9d8;
+    --ivory-dim:#c9bda3;
+    --brass:#c9a13b;
+    --brass-dim:#8a6f2c;
+    --square-light:#e9dcc3;
+    --square-dark:#7c5a3a;
+    --square-sel:#c9a13b;
+    --square-move:#8faf6b;
+    --square-check:#b5493f;
+    --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    background:
+      radial-gradient(ellipse at top, #2a2015 0%, var(--walnut-dark) 60%);
+    color:var(--ivory);
+    font-family:var(--font-body);
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+  }
+  .app{
+    width:100%;
+    max-width:920px;
+    padding:28px 20px 48px;
+  }
+  .masthead{
+    text-align:center;
+    margin-bottom:22px;
+    position:relative;
+  }
+  .masthead .eyebrow{
+    letter-spacing:0.35em;
+    text-transform:uppercase;
+    font-size:11px;
+    color:var(--brass-dim);
+    margin-bottom:6px;
+  }
+  .masthead h1{
+    font-family:var(--font-display);
+    font-size:56px;
+    font-weight:400;
+    margin:0;
+    color:var(--ivory);
+    letter-spacing:0.02em;
+    text-shadow:0 2px 18px rgba(201,161,59,0.25);
+  }
+  .masthead h1 span{
+    color:var(--brass);
+    font-style:italic;
+  }
+  .masthead .rule{
+    width:120px;height:1px;
+    background:linear-gradient(90deg, transparent, var(--brass-dim), transparent);
+    margin:14px auto 0;
+  }
+  .masthead .sub{
+    margin-top:10px;
+    font-size:13px;
+    color:var(--ivory-dim);
+    letter-spacing:0.04em;
+  }
+
+  /* Lobby */
+  .lobby{
+    max-width:440px;
+    margin:40px auto 0;
+    background:var(--panel);
+    border:1px solid #3a2e20;
+    border-radius:6px;
+    padding:32px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.4);
+  }
+  .lobby h2{
+    font-family:var(--font-display);
+    font-weight:400;
+    font-size:22px;
+    margin:0 0 18px;
+    text-align:center;
+    color:var(--brass);
+  }
+  .lobby-btns{display:flex;flex-direction:column;gap:12px;}
+  button{
+    font-family:var(--font-body);
+    cursor:pointer;
+  }
+  .btn{
+    background:transparent;
+    border:1px solid var(--brass-dim);
+    color:var(--ivory);
+    padding:13px 18px;
+    border-radius:4px;
+    font-size:14px;
+    letter-spacing:0.03em;
+    transition:all .15s ease;
+  }
+  .btn:hover{border-color:var(--brass);background:rgba(201,161,59,0.08);}
+  .btn.primary{
+    background:var(--brass);
+    border-color:var(--brass);
+    color:#1a1410;
+    font-weight:600;
+  }
+  .btn.primary:hover{background:#dcb64a;}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+  .divider{
+    display:flex;align-items:center;gap:10px;
+    color:var(--ivory-dim);
+    font-size:11px;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    margin:6px 0;
+  }
+  .divider::before,.divider::after{
+    content:'';flex:1;height:1px;background:#3a2e20;
+  }
+  .join-row{display:flex;gap:8px;}
+  .join-row input{
+    flex:1;
+    min-width:0;
+    background:var(--walnut-dark);
+    border:1px solid #3a2e20;
+    color:var(--ivory);
+    padding:12px;
+    border-radius:4px;
+    font-size:14px;
+    letter-spacing:0.02em;
+    text-align:center;
+  }
+  .join-row input:focus{outline:none;border-color:var(--brass);}
+  .lobby-error{
+    color:#e08a80;
+    font-size:12px;
+    margin-top:8px;
+    text-align:center;
+    min-height:14px;
+  }
+
+  /* Waiting room */
+  .waiting{
+    max-width:440px;margin:40px auto 0;text-align:center;
+    background:var(--panel);
+    border:1px solid #3a2e20;
+    border-radius:6px;
+    padding:36px 28px;
+  }
+  .code-display{
+    font-family:'SF Mono', Menlo, Consolas, monospace;
+    font-size:22px;
+    letter-spacing:0.03em;
+    color:var(--brass);
+    margin:16px 0;
+    padding:16px 14px;
+    border:1px dashed var(--brass-dim);
+    border-radius:4px;
+    word-break:break-all;
+    line-height:1.5;
+  }
+  .waiting p{color:var(--ivory-dim);font-size:14px;line-height:1.6;}
+  .spinner{
+    width:22px;height:22px;
+    border:2px solid #3a2e20;
+    border-top-color:var(--brass);
+    border-radius:50%;
+    margin:18px auto 0;
+    animation:spin 1s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* Game layout */
+  .game-wrap{
+    display:flex;
+    gap:28px;
+    justify-content:center;
+    align-items:flex-start;
+    flex-wrap:wrap;
+  }
+  .board-column{display:flex;flex-direction:column;align-items:center;}
+  .player-tag{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    max-width:520px;
+    padding:8px 4px;
+    font-size:13px;
+    color:var(--ivory-dim);
+  }
+  .player-tag .name{
+    display:flex;align-items:center;gap:8px;
+    color:var(--ivory);
+  }
+  .player-tag .dot{
+    width:9px;height:9px;border-radius:50%;
+    background:#555;
+  }
+  .player-tag .dot.active{
+    background:var(--brass);
+    box-shadow:0 0 8px var(--brass);
+  }
+  .player-tag .captures{font-size:16px;letter-spacing:1px;color:var(--ivory-dim);}
+
+  .board{
+    display:grid;
+    grid-template-columns:repeat(8, 1fr);
+    grid-template-rows:repeat(8, 1fr);
+    width:min(520px, 92vw);
+    height:min(520px, 92vw);
+    border:10px solid #150f0a;
+    border-radius:3px;
+    box-shadow:0 25px 60px rgba(0,0,0,0.55), inset 0 0 0 1px #3a2e20;
+  }
+  .sq{
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+    font-size:min(9vw, 44px);
+    user-select:none;
+    cursor:pointer;
+    transition:background .1s;
+  }
+  .sq.light{background:var(--square-light);}
+  .sq.dark{background:var(--square-dark);}
+  .sq .piece{
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,0.45));
+    transform:translateY(-2px);
+    line-height:1;
+  }
+  .piece.white{color:#fbf6ea;-webkit-text-stroke:0.5px #4a3a20;}
+  .piece.black{color:#141010;-webkit-text-stroke:0.5px #000;}
+  .sq.selected::after{
+    content:'';position:absolute;inset:0;
+    background:var(--square-sel);opacity:0.55;
+  }
+  .sq.lastmove::after{
+    content:'';position:absolute;inset:0;
+    background:var(--brass);opacity:0.25;
+  }
+  .sq.check::after{
+    content:'';position:absolute;inset:0;
+    background:var(--square-check);opacity:0.55;
+  }
+  .sq .movedot{
+    position:absolute;width:26%;height:26%;border-radius:50%;
+    background:rgba(30,20,10,0.35);
+  }
+  .sq .movering{
+    position:absolute;inset:6%;border-radius:50%;
+    border:3.5px solid rgba(30,20,10,0.35);
+  }
+  .coords{
+    position:absolute;
+    font-size:9px;
+    color:rgba(0,0,0,0.35);
+    top:2px;left:3px;
+  }
+  .sq.dark .coords{color:rgba(255,255,255,0.3);}
+
+  .status-bar{
+    max-width:520px;width:min(520px,92vw);
+    margin-top:14px;
+    background:var(--panel);
+    border:1px solid #3a2e20;
+    border-radius:6px;
+    padding:14px 18px;
+    text-align:center;
+    font-size:14px;
+    color:var(--brass);
+    min-height:20px;
+  }
+  .status-bar.muted{color:var(--ivory-dim);}
+
+  .side-panel{
+    width:220px;
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .panel-box{
+    background:var(--panel);
+    border:1px solid #3a2e20;
+    border-radius:6px;
+    padding:16px;
+  }
+  .panel-box h3{
+    margin:0 0 10px;
+    font-size:11px;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--brass-dim);
+  }
+  .room-code-mini{
+    font-family:'SF Mono', Menlo, Consolas, monospace;
+    font-size:12px;
+    letter-spacing:0.02em;
+    color:var(--brass);
+    text-align:center;
+    word-break:break-all;
+    line-height:1.5;
+  }
+  .move-history{
+    max-height:220px;
+    overflow-y:auto;
+    font-size:13px;
+    color:var(--ivory-dim);
+    line-height:1.9;
+  }
+  .move-history .mv-num{color:var(--brass-dim);margin-right:6px;}
+  .side-actions{display:flex;flex-direction:column;gap:8px;}
+  .btn.small{padding:9px 14px;font-size:13px;}
+
+  @media (max-width: 780px){
+    .side-panel{width:100%;max-width:520px;flex-direction:row;flex-wrap:wrap;}
+    .panel-box{flex:1;min-width:150px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="masthead">
+    <div class="eyebrow">A Game of Kings</div>
+    <h1>Ali<span>'s</span> Chess Table</h1>
+    <div class="rule"></div>
+    <div class="sub" id="subhead">Two players. One board. Anywhere.</div>
+  </div>
+
+  <div id="root"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const PIECE_GLYPH = {
+  wp:'♙', wn:'♘', wb:'♗', wr:'♖', wq:'♕', wk:'♔',
+  bp:'♟', bn:'♞', bb:'♝', br:'♜', bq:'♛', bk:'♚'
+};
+
+// --- Networked sync layer (kvdb.io: free, keyless key-value store) ---
+// Each table gets its own private "bucket" on kvdb.io the moment it's
+// created. The bucket ID itself becomes the table code, so anyone who
+// enters it — on any device, running any downloaded copy of this file —
+// is talking to the exact same storage namespace over the real internet.
+
+const KVDB_BASE = 'https://kvdb.io';
+
+async function kvdbCreateBucket(){
+  const res = await fetch(KVDB_BASE + '/', { method: 'POST' });
+  if(!res.ok) throw new Error('bucket create failed');
+  const id = (await res.text()).trim();
+  if(!id) throw new Error('empty bucket id');
+  return id;
+}
+
+async function loadRoom(bucketId){
+  try{
+    const res = await fetch(`${KVDB_BASE}/${bucketId}/room`, { cache: 'no-store' });
+    if(res.status === 404) return null;
+    if(!res.ok) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }catch(e){
+    return null;
+  }
+}
+
+async function saveRoom(bucketId, state){
+  try{
+    const res = await fetch(`${KVDB_BASE}/${bucketId}/room`, {
+      method: 'POST',
+      body: JSON.stringify(state)
+    });
+    return res.ok;
+  }catch(e){
+    return false;
+  }
+}
+
+function freshRoomState(){
+  return {
+    fen: new Chess().fen(),
+    white: null,
+    black: null,
+    status: 'waiting', // waiting | active | over
+    result: null,
+    lastMove: null,
+    history: [],
+    updatedAt: Date.now()
+  };
+}
+
+function App(){
+  const [screen, setScreen] = useState('lobby'); // lobby | join | waiting | game
+  const [roomCode, setRoomCode] = useState('');
+  const [joinInput, setJoinInput] = useState('');
+  const [color, setColor] = useState(null); // 'w' or 'b'
+  const [room, setRoom] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const [legalTargets, setLegalTargets] = useState([]);
+  const gameRef = useRef(new Chess());
+  const pollRef = useRef(null);
+  const myIdRef = useRef(Math.random().toString(36).slice(2,10));
+
+  const subheadEl = document.getElementById('subhead');
+
+  useEffect(()=>{
+    return () => { if(pollRef.current) clearInterval(pollRef.current); };
+  },[]);
+
+  const startPolling = useCallback((code) => {
+    if(pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(async ()=>{
+      const r = await loadRoom(code);
+      if(r) applyRoom(r);
+    }, 1200);
+  },[]);
+
+  function applyRoom(r){
+    setRoom(r);
+    gameRef.current.load(r.fen);
+    if(r.status === 'active' || r.status === 'over'){
+      setScreen('game');
+    } else if(r.status === 'waiting'){
+      setScreen('waiting');
+    }
+  }
+
+  async function handleCreate(){
+    setError('');
+    setBusy(true);
+    let code;
+    try{
+      code = await kvdbCreateBucket();
+    }catch(e){
+      setBusy(false);
+      setError('Could not reach the game server. Check your connection and try again.');
+      return;
+    }
+    const state = freshRoomState();
+    state.white = myIdRef.current;
+    const ok = await saveRoom(code, state);
+    setBusy(false);
+    if(!ok){ setError('Could not create the table. Try again.'); return; }
+    setRoomCode(code);
+    setColor('w');
+    applyRoom(state);
+    startPolling(code);
+  }
+
+  async function handleJoin(codeRaw){
+    setError('');
+    const code = (codeRaw || joinInput).trim();
+    if(!code){ setError('Enter a table code.'); return; }
+    setBusy(true);
+    const r = await loadRoom(code);
+    setBusy(false);
+    if(!r){ setError('No table found with that code. Double-check it, codes are case-sensitive.'); return; }
+    if(r.black && r.black !== myIdRef.current && r.white !== myIdRef.current){
+      setError('That table is already full.'); return;
+    }
+    let updated = r;
+    if(!r.black && r.white !== myIdRef.current){
+      updated = {...r, black: myIdRef.current, status:'active', updatedAt: Date.now()};
+      const ok = await saveRoom(code, updated);
+      if(!ok){ setError('Could not join. Try again.'); return; }
+      setColor('b');
+    } else if(r.white === myIdRef.current){
+      setColor('w');
+    } else {
+      setColor('b');
+    }
+    setRoomCode(code);
+    applyRoom(updated);
+    startPolling(code);
+  }
+
+  async function refreshOnce(){
+    if(!roomCode) return;
+    const r = await loadRoom(roomCode);
+    if(r) applyRoom(r);
+  }
+
+  function computeStatusText(r){
+    const g = gameRef.current;
+    if(!r) return '';
+    if(r.status === 'waiting') return 'Waiting for an opponent to join…';
+    if(g.in_checkmate()){
+      const winner = g.turn() === 'w' ? 'Black' : 'White';
+      return `Checkmate — ${winner} wins.`;
+    }
+    if(g.in_draw() || g.in_stalemate() || g.in_threefold_repetition()){
+      return 'Draw.';
+    }
+    if(r.status === 'over' && r.result === 'resigned'){
+      return `${r.resignedBy === 'w' ? 'White' : 'Black'} resigned.`;
+    }
+    if(g.in_check()){
+      return `${g.turn()==='w'?'White':'Black'} is in check.`;
+    }
+    return `${g.turn()==='w'?"White":"Black"} to move.`;
+  }
+
+  async function onSquareClick(square){
+    if(!room || room.status !== 'active') return;
+    const g = gameRef.current;
+    if(g.turn() !== color) return; // not my turn
+    if(g.in_checkmate() || g.in_draw()) return;
+
+    if(selected){
+      if(legalTargets.includes(square)){
+        const move = g.move({ from: selected, to: square, promotion: 'q' });
+        if(move){
+          const newFen = g.fen();
+          let status = 'active';
+          let result = null;
+          if(g.in_checkmate()){ status='over'; result='checkmate'; }
+          else if(g.in_draw()){ status='over'; result='draw'; }
+          const newRoom = {
+            ...room,
+            fen: newFen,
+            lastMove: { from: move.from, to: move.to },
+            history: [...room.history, move.san],
+            status, result,
+            updatedAt: Date.now()
+          };
+          const ok = await saveRoom(roomCode, newRoom);
+          if(ok){ applyRoom(newRoom); }
+          setSelected(null);
+          setLegalTargets([]);
+          return;
+        }
+      }
+      // reselect or clear
+      const piece = g.get(square);
+      if(piece && piece.color === color){
+        setSelected(square);
+        setLegalTargets(g.moves({square, verbose:true}).map(m=>m.to));
+      } else {
+        setSelected(null);
+        setLegalTargets([]);
+      }
+    } else {
+      const piece = g.get(square);
+      if(piece && piece.color === color){
+        setSelected(square);
+        setLegalTargets(g.moves({square, verbose:true}).map(m=>m.to));
+      }
+    }
+  }
+
+  async function handleResign(){
+    if(!room) return;
+    const newRoom = { ...room, status:'over', result:'resigned', resignedBy: color, updatedAt: Date.now() };
+    const ok = await saveRoom(roomCode, newRoom);
+    if(ok) applyRoom(newRoom);
+  }
+
+  async function handleNewGame(){
+    const state = freshRoomState();
+    state.white = room.white;
+    state.black = room.black;
+    state.status = 'active';
+    const ok = await saveRoom(roomCode, state);
+    if(ok) applyRoom(state);
+  }
+
+  function leaveTable(){
+    if(pollRef.current) clearInterval(pollRef.current);
+    setScreen('lobby');
+    setRoom(null);
+    setRoomCode('');
+    setColor(null);
+    setSelected(null);
+    setLegalTargets([]);
+    gameRef.current = new Chess();
+  }
+
+  // ---- Render helpers ----
+
+  function renderBoard(){
+    const g = gameRef.current;
+    const files = ['a','b','c','d','e','f','g','h'];
+    const ranks = ['8','7','6','5','4','3','2','1'];
+    const orientRanks = color === 'b' ? [...ranks].reverse() : ranks;
+    const orientFiles = color === 'b' ? [...files].reverse() : files;
+    const kingInCheckSquare = (() => {
+      if(!g.in_check()) return null;
+      const turn = g.turn();
+      const board = g.board();
+      for(let r=0;r<8;r++){
+        for(let f=0;f<8;f++){
+          const p = board[r][f];
+          if(p && p.type === 'k' && p.color === turn){
+            return files[f] + (8-r);
+          }
+        }
+      }
+      return null;
+    })();
+
+    const squares = [];
+    orientRanks.forEach((rank, ri) => {
+      orientFiles.forEach((file, fi) => {
+        const square = file + rank;
+        const isLight = (files.indexOf(file) + ranks.indexOf(rank)) % 2 === 0;
+        const piece = g.get(square);
+        const isSelected = selected === square;
+        const isTarget = legalTargets.includes(square);
+        const isLastMove = room && room.lastMove && (room.lastMove.from === square || room.lastMove.to === square);
+        const isCheck = kingInCheckSquare === square;
+        squares.push(
+          <div
+            key={square}
+            className={`sq ${isLight?'light':'dark'} ${isSelected?'selected':''} ${isLastMove?'lastmove':''} ${isCheck?'check':''}`}
+            onClick={() => onSquareClick(square)}
+          >
+            {fi===0 && <span className="coords">{rank}</span>}
+            {piece && (
+              <span className={`piece ${piece.color==='w'?'white':'black'}`}>
+                {PIECE_GLYPH[piece.color+piece.type]}
+              </span>
+            )}
+            {isTarget && !piece && <span className="movedot"></span>}
+            {isTarget && piece && <span className="movering"></span>}
+          </div>
+        );
+      });
+    });
+    return <div className="board">{squares}</div>;
+  }
+
+  function capturedPieces(forColor){
+    // forColor = pieces captured belonging to forColor, i.e shown on opponent's tag
+    const g = gameRef.current;
+    const startCount = { p:8, n:2, b:2, r:2, q:1 };
+    const board = g.board();
+    const counts = { p:0, n:0, b:0, r:0, q:0 };
+    board.flat().forEach(sq => {
+      if(sq && sq.color === forColor && sq.type !== 'k'){
+        counts[sq.type]++;
+      }
+    });
+    let out = '';
+    Object.keys(startCount).forEach(t=>{
+      const missing = startCount[t] - counts[t];
+      for(let i=0;i<missing;i++){
+        out += PIECE_GLYPH[forColor+t];
+      }
+    });
+    return out;
+  }
+
+  // ---- Screens ----
+
+  if(screen === 'lobby'){
+    return (
+      <div className="lobby">
+        <h2>Take a Seat</h2>
+        <div className="lobby-btns">
+          <button className="btn primary" disabled={busy} onClick={handleCreate}>
+            {busy ? 'Setting up…' : 'Start a New Table'}
+          </button>
+          <div className="divider">or</div>
+          <div className="join-row">
+            <input
+              className="code-input"
+              placeholder="Paste table code"
+              maxLength={40}
+              value={joinInput}
+              onChange={e=>setJoinInput(e.target.value.trim())}
+              onKeyDown={e=>{ if(e.key==='Enter') handleJoin(); }}
+            />
+            <button className="btn" disabled={busy} onClick={()=>handleJoin()}>Join</button>
+          </div>
+          <div className="lobby-error">{error}</div>
+        </div>
+      </div>
+    );
+  }
+
+  if(screen === 'waiting'){
+    return (
+      <div className="waiting">
+        <p>Share this code with your opponent</p>
+        <div className="code-display">{roomCode}</div>
+        <div style={{marginBottom:'6px'}}>
+          <button className="btn small" onClick={()=>{
+            navigator.clipboard && navigator.clipboard.writeText(roomCode);
+          }}>Copy Code</button>
+        </div>
+        <p>The table opens the moment they join.</p>
+        <div className="spinner"></div>
+        <div style={{marginTop:'20px'}}>
+          <button className="btn small" onClick={refreshOnce}>Check Now</button>{' '}
+          <button className="btn small" onClick={leaveTable}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+
+  if(screen === 'game' && room){
+    const g = gameRef.current;
+    const statusText = computeStatusText(room);
+    const myTurn = g.turn() === color && room.status === 'active';
+    const opponentColor = color === 'w' ? 'b' : 'w';
+
+    return (
+      <div className="game-wrap">
+        <div className="board-column">
+          <div className="player-tag">
+            <div className="name">
+              <span className={`dot ${g.turn()===opponentColor && room.status==='active' ? 'active':''}`}></span>
+              {opponentColor === 'w' ? 'White' : 'Black'} (opponent)
+            </div>
+            <div className="captures">{capturedPieces(color)}</div>
+          </div>
+
+          {renderBoard()}
+
+          <div className="player-tag">
+            <div className="name">
+              <span className={`dot ${myTurn ? 'active':''}`}></span>
+              {color === 'w' ? 'White' : 'Black'} (you)
+            </div>
+            <div className="captures">{capturedPieces(opponentColor)}</div>
+          </div>
+
+          <div className={`status-bar ${room.status==='waiting'?'muted':''}`}>
+            {statusText}
+          </div>
+        </div>
+
+        <div className="side-panel">
+          <div className="panel-box">
+            <h3>Table Code</h3>
+            <div className="room-code-mini">{roomCode}</div>
+          </div>
+          <div className="panel-box">
+            <h3>Moves</h3>
+            <div className="move-history">
+              {room.history.length === 0 && <div style={{opacity:0.5}}>No moves yet</div>}
+              {room.history.reduce((rows, san, i) => {
+                if(i % 2 === 0){ rows.push([san]); } else { rows[rows.length-1].push(san); }
+                return rows;
+              }, []).map((pair, idx) => (
+                <div key={idx}>
+                  <span className="mv-num">{idx+1}.</span>{pair.join('  ')}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="panel-box side-actions">
+            {room.status === 'over' ? (
+              <button className="btn small primary" onClick={handleNewGame}>Rematch</button>
+            ) : (
+              <button className="btn small" onClick={handleResign}>Resign</button>
+            )}
+            <button className="btn small" onClick={leaveTable}>Leave Table</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return <div style={{textAlign:'center', color:'var(--ivory-dim)'}}>Loading…</div>;
+}
+
+ReactDOM.render(<App/>, document.getElementById('root'));
+</script>
+</body>
+</html>
